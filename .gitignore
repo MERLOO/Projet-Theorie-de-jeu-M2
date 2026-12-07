@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environnements virtuels et variables locales
+.venv/
+venv/
+env/
+.env
+.env.*
+!.env.example
+
+# Outils de test, couverture et analyse
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.tox/
+
+# Paquets et artefacts de compilation
+build/
+dist/
+*.egg-info/
+
+# Fichiers temporaires et journaux
+*.log
+*.tmp
+*.swp
+*~
+
+# Fichiers système et éditeurs
+.DS_Store
+Thumbs.db
+.idea/

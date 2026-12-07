@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RM-PSO — Regret Matching dans le PSO</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0f0f;--panel:#181818;--line:#2a2a2a;--txt:#fff;--mut:#8d8d8d;--ghost:#3b3b3b}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:'Poppins','Segoe UI',system-ui,sans-serif;color:var(--txt)}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:0 0;background:var(--bg);overflow:hidden;box-shadow:0 30px 80px #000}
+.slide{position:absolute;inset:0;padding:78px 96px 70px 104px;opacity:0;pointer-events:none;transform:translateX(30px);transition:opacity .55s ease,transform .55s ease;background:radial-gradient(ellipse at 20% 0%,#1b1b1b 0%,var(--bg) 60%)}
+.slide.active{opacity:1;pointer-events:auto;transform:none}
+.slide.past{transform:translateX(-30px)}
+.slide::before{content:"";position:absolute;left:62px;top:70px;bottom:70px;width:1px;background:linear-gradient(var(--line),transparent)}
+.kicker{position:absolute;left:104px;top:34px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#666;font-weight:500}
+.ghost{position:absolute;right:56px;top:50%;transform:translateY(-50%) rotate(90deg);transform-origin:center;font-size:150px;font-weight:800;color:var(--ghost);text-shadow:0 8px 0 #1a1a1a,0 14px 0 #131313;letter-spacing:-.02em;pointer-events:none;white-space:nowrap;opacity:.9}
+h1,h2{font-weight:700;letter-spacing:-.01em}
+h2{font-size:42px;line-height:1.1;margin-bottom:10px}
+h2 em{font-style:normal;color:#fff}
+.sub{color:var(--mut);font-size:15px;max-width:760px;line-height:1.6;margin-bottom:26px}
+.lab{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin-bottom:8px}
+p,li{color:var(--mut);font-size:14.5px;line-height:1.65}
+li{margin-left:18px;margin-bottom:5px}
+b,strong{color:#fff;font-weight:600}
+.cols{display:grid;gap:22px}.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);padding:22px 22px 20px;position:relative}
+.card .n{font-size:34px;font-weight:800;color:#3d3d3d;line-height:1;margin-bottom:10px}
+.card h3{font-size:16px;font-weight:600;margin-bottom:8px}
+.eq{background:#131313;border-left:2px solid #fff;padding:14px 18px;font-family:'Cambria Math','STIX Two Math',Georgia,serif;font-style:italic;font-size:19px;color:#eee;margin:10px 0;line-height:1.7}
+.eq small{font-style:normal;font-family:'Poppins',sans-serif;font-size:11px;color:#777;float:right;letter-spacing:.1em}
+.m{font-family:'Cambria Math','STIX Two Math',Georgia,serif;font-style:italic;color:#ddd}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:11px;letter-spacing:.14em;text-transform:uppercase;text-align:left;color:#fff;font-weight:700;padding:10px 12px;border-bottom:1px solid #fff}
+td{padding:10px 12px;border-bottom:1px solid var(--line);color:#aaa}
+td:first-child{color:#fff;font-weight:500}
+.tag{display:inline-block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;border:1px solid #444;padding:3px 9px;color:#aaa;margin-right:6px}
+.tag.w{background:#fff;color:#000;border-color:#fff;font-weight:700}
+.sq{position:absolute;left:96px;bottom:34px;width:20px;height:20px;border:1px solid #666}
+.sq::after{content:"";position:absolute;left:5px;top:5px;width:20px;height:20px;border:1px solid #666;background:var(--bg)}
+.big{font-size:84px;font-weight:800;line-height:1;letter-spacing:-.03em}
+.dim{color:#444}
+/* bars */
+.bar{height:10px;background:#1e1e1e;position:relative;margin:6px 0 14px}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:#fff;width:0;transition:width 1.2s cubic-bezier(.2,.8,.2,1) .3s}
+.slide.active .bar i{width:var(--w)}
+.row{display:flex;justify-content:space-between;font-size:13px;color:#aaa}
+.row b{color:#fff}
+.stack{display:flex;height:34px;margin:6px 0 4px;background:#1a1a1a}
+.stack span{display:block;height:100%;width:0;transition:width 1.3s cubic-bezier(.2,.8,.2,1) .3s;font-size:11px;font-weight:700;line-height:34px;text-align:center;color:#000;overflow:hidden}
+.slide.active .stack span{width:var(--w)}
+.s0{background:#5c5c5c;color:#fff!important}.s1{background:#fff}.s2{background:#b5b5b5}.s3{background:#2f2f2f;color:#fff!important}
+.leg{display:flex;gap:22px;margin-top:16px;font-size:12px;color:#aaa}
+.leg i{display:inline-block;width:11px;height:11px;margin-right:7px;vertical-align:-1px}
+.ph{border:1px dashed #444;background:#121212;display:flex;align-items:center;justify-content:center;text-align:center;color:#666;font-size:13px;padding:20px;height:100%}
+.figwrap{height:430px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.figwrap img{max-width:100%;max-height:100%}
+.pscale{position:relative;height:60px;margin:34px 0 8px;border-bottom:1px solid #444}
+.pscale .mk{position:absolute;bottom:-5px;width:10px;height:10px;background:#fff;transform:translateX(-50%) rotate(45deg)}
+.pscale .lb{position:absolute;bottom:14px;transform:translateX(-50%);font-size:11px;white-space:nowrap;color:#ddd;text-align:center}
+.pscale .th{position:absolute;bottom:-1px;top:-14px;width:0;border-left:1px dashed #888}
+.pscale .tl{position:absolute;top:-30px;transform:translateX(-50%);font-size:10.5px;color:#888;white-space:nowrap}
+.bits{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
+.bits b{aspect-ratio:1;background:#1c1c1c;border:1px solid #333;display:block;transition:background .6s}
+.bits b.on{background:#fff}
+#hud{position:absolute;left:0;right:0;bottom:0;height:3px;background:#1a1a1a;z-index:5}
+#hud i{display:block;height:100%;background:#fff;width:0;transition:width .4s}
+#ctr{position:absolute;right:30px;bottom:22px;font-size:11px;letter-spacing:.2em;color:#666;z-index:5}
+#title canvas{position:absolute;inset:0;width:100%;height:100%}
+.hero{position:absolute;left:104px;top:50%;transform:translateY(-52%)}
+.hero h1{font-size:150px;font-weight:800;line-height:1;letter-spacing:-.03em;position:relative;text-shadow:10px 14px 0 #1d1d1d}
+.hero h1::after{content:"RM-PSO";position:absolute;left:0;top:112px;color:#1b1b1b;z-index:-1;opacity:.8;-webkit-mask-image:linear-gradient(#000,transparent)}
+.hero .t{font-size:22px;font-weight:300;line-height:1.5;max-width:760px;margin-top:6px}
+.hero .m2{margin-top:30px;font-size:13px;color:#888;letter-spacing:.06em;line-height:1.9}
+#help{position:absolute;left:104px;bottom:34px;font-size:10.5px;color:#555;letter-spacing:.14em;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- 01 TITRE -->
+<section class="slide" id="title" data-k="">
+  <canvas id="swarm" width="1280" height="720"></canvas>
+  <div class="hero">
+    <div class="lab" style="color:#777">Projet · Théorie des jeux dans une métaheuristique</div>
+    <h1>RM-PSO</h1>
+    <div class="t">Intégration du <b>Regret Matching</b> dans l’optimisation par essaim particulaire</div>
+    <div class="m2"><span id="authors">Nom(s) de l’étudiant(e)(s)</span><br>Projet encadré par Dr Djamila Dahmani · 7 décembre 2026</div>
+  </div>
+  <div id="help">← → · espace · F plein écran</div>
+</section>
+
+<!-- 02 SOMMAIRE -->
+<section class="slide" data-k="Sommaire" data-g="5">
+  <h2>Plan de la<br>présentation.</h2>
+  <p class="sub">Cinq parties suivent la structure demandée : de l’état de l’art à l’analyse critique des résultats.</p>
+  <div class="cols c3" style="grid-template-columns:repeat(5,1fr);gap:16px;margin-top:40px">
+    <div class="card"><div class="n">A</div><h3>État de l’art</h3><p>PSO, Regret Matching, approches voisines</p></div>
+    <div class="card"><div class="n">B</div><h3>Modélisation</h3><p>Joueurs, stratégies, gains, règle de décision</p></div>
+    <div class="card"><div class="n">C</div><h3>Implémentation</h3><p>Python modulaire, benchmarks, visualisation</p></div>
+    <div class="card"><div class="n">E</div><h3>Expérimentation</h3><p>Protocole, 30 essais, test de Wilcoxon</p></div>
+    <div class="card"><div class="n">F</div><h3>Analyse</h3><p>Convergence, modes, coût, discussion</p></div>
+  </div>
+</section>
+
+<!-- 03 PROBLEMATIQUE -->
+<section class="slide" data-k="Introduction" data-g="?">
+  <h2>Problématique.</h2>
+  <p class="sub">Les métaheuristiques reposent sur des paramètres et opérateurs figés, alors que le bon équilibre exploration / exploitation évolue pendant la recherche.</p>
+  <div class="card" style="border-left:2px solid #fff;margin-bottom:26px"><div class="lab">Question centrale</div>
+  <p style="color:#fff;font-size:18px;line-height:1.5">Un mécanisme léger de sélection de stratégies guidé par les regrets peut-il éviter la convergence prématurée du PSO <b>sans alourdir le budget d’évaluations</b> de f&nbsp;?</p></div>
+  <div class="cols c3">
+    <div class="card"><div class="n">01</div><h3>Formaliser</h3><p>Le jeu RM-PSO et un estimateur de gains contrefactuels sans réévaluation de f.</p></div>
+    <div class="card"><div class="n">02</div><h3>Implémenter</h3><p>Python modulaire et un outil de visualisation 2D interactif.</p></div>
+    <div class="card"><div class="n">03</div><h3>Évaluer</h3><p>Comparaison statistique sur problèmes continus et combinatoire.</p></div>
+  </div>
+</section>
+
+<!-- A1 -->
+<section class="slide" data-k="Partie A · État de l’art" data-g="A.">
+  <h2>Métaheuristique<br>&amp; modèle de jeu.</h2>
+  <div class="cols c2" style="margin-top:22px;gap:30px;max-width:980px">
+    <div><div class="lab">Particle Swarm Optimization [1]</div>
+      <div class="eq">v<sup>t+1</sup> = w·v<sup>t</sup> + c₁r₁(p<sub>i</sub> − x<sup>t</sup>) + c₂r₂(g − x<sup>t</sup>)<small>(1)</small></div>
+      <div class="eq">x<sup>t+1</sup> = x<sup>t</sup> + v<sup>t+1</sup><small>(2)</small></div>
+      <p>Inertie [2], coefficient de constriction [3]. Deux limites : forte <b>sensibilité au réglage fixe</b> de (w, c₁, c₂) et <b>convergence prématurée</b> quand la diversité s’effondre autour de g.</p></div>
+    <div><div class="lab">Regret Matching [4]</div>
+      <p style="margin-bottom:14px">Procédure adaptative : un joueur choisit une action avec une probabilité <b>proportionnelle à son regret positif cumulé</b> de ne pas l’avoir jouée.</p>
+      <ul><li>En jeu répété, la distribution empirique converge vers l’ensemble des <b>équilibres corrélés</b>.</li>
+      <li>Aucun modèle de l’adversaire requis.</li><li>Aucun calcul d’équilibre.</li></ul></div>
+  </div>
+</section>
+
+<!-- A2 -->
+<section class="slide" data-k="Partie A · État de l’art" data-g="A.">
+  <h2>Approches<br>existantes.</h2>
+  <p class="sub">Trois familles combinent métaheuristiques et théorie des jeux ou décision séquentielle.</p>
+  <div class="cols c3" style="max-width:1000px">
+    <div class="card"><div class="n">01</div><h3>Sélection adaptative d’opérateurs</h3><p>DaCosta et al. [7], Fialho et al. [8] : choix des opérateurs de mutation / croisement vu comme un bandit manchot dynamique (DMAB, UCB). Récompense = amélioration récente de fitness.</p></div>
+    <div class="card"><div class="n">02</div><h3>Algorithmes génétiques de Nash</h3><p>Sefrioui &amp; Périaux [6] : le problème est décomposé en joueurs, chacun contrôlant des variables et optimisant son critère. Convergence vers un équilibre de Nash.</p></div>
+    <div class="card"><div class="n">03</div><h3>Théorie des jeux évolutionnaire + PSO</h3><p>Particules ou sous-essaims adoptent des stratégies (exploration, exploitation, coopération) dont les proportions suivent la dynamique du réplicateur.</p></div>
+  </div>
+</section>
+
+<!-- A3 -->
+<section class="slide" data-k="Partie A · État de l’art" data-g="A.">
+  <h2>Positionnement.</h2>
+  <p class="sub">RM-PSO fait de chaque particule un joueur individuel, avec sa propre table de regrets.</p>
+  <table style="max-width:960px">
+    <tr><th></th><th>Nash-GA</th><th>Bandits (AOS)</th><th>RM-PSO</th></tr>
+    <tr><td>Joueur</td><td>Sous-ensemble de variables</td><td>Population entière</td><td>Une particule</td></tr>
+    <tr><td>Choix</td><td>Valeurs des variables</td><td>Un opérateur global</td><td>Un mode de déplacement</td></tr>
+    <tr><td>Adaptation</td><td>Équilibre de Nash</td><td>Bandit global</td><td>Regrets, décentralisée</td></tr>
+    <tr><td>Éval. de f en plus</td><td>—</td><td>—</td><td><b>0</b></td></tr>
+  </table>
+  <p style="margin-top:20px;max-width:900px">Regret Matching + estimation contrefactuelle par moyenne glissante : pas de modèle d’adversaire, pas d’évaluation supplémentaire de la fonction objectif.</p>
+</section>
+
+<!-- B1 -->
+<section class="slide" data-k="Partie B · Modélisation" data-g="B.">
+  <h2>Le jeu.</h2>
+  <div class="cols c2" style="grid-template-columns:.8fr 1.6fr;gap:30px;margin-top:14px;max-width:1010px">
+    <div>
+      <div class="lab">Joueurs</div><p>Les <b>N = 30 particules</b>. Chacune tient sa table de regrets cumulés <span class="m">R<sub>i</sub> ∈ ℝ₊⁴</span>.</p>
+      <div class="lab" style="margin-top:22px">Stratégies</div><p>Quatre modes <span class="m">A = {0, 1, 2, 3}</span>, choisis à chaque itération.</p>
+    </div>
+    <table>
+      <tr><th>Mode</th><th>w</th><th>c₁</th><th>c₂</th><th>Effet</th></tr>
+      <tr><td>0 Scout</td><td>0,85</td><td>1,2</td><td>1,0</td><td>Exploration large</td></tr>
+      <tr><td>1 Closer</td><td>0,55</td><td>2,0</td><td>1,0</td><td>Affinage autour de p<sub>i</sub></td></tr>
+      <tr><td>2 Follower</td><td>0,60</td><td>1,0</td><td>2,0</td><td>Attraction vers g</td></tr>
+      <tr><td>3 Diverger</td><td>—</td><td>—</td><td>—</td><td>Saut gaussien σ = 0,08·Δ</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- B2 -->
+<section class="slide" data-k="Partie B · Modélisation" data-g="B.">
+  <h2>Gains &amp; estimation<br>contrefactuelle.</h2>
+  <div style="max-width:980px;margin-top:12px">
+    <div class="lab">Gain réel normalisé dans [−1, 1]</div>
+    <div class="eq">u<sub>i</sub><sup>t</sup>(a) = clip( (f(x<sup>t</sup>) − f(x<sup>t+1</sup>)) / (|f(x<sup>t</sup>)| + ε) , −1, 1 )<small>(3)</small></div>
+    <p>Baisse de f ⇒ gain positif, dégradation ⇒ gain négatif. La normalisation rend les gains comparables entre problèmes d’échelles très différentes (ε = 10⁻¹²).</p>
+    <div class="lab" style="margin-top:20px">Gain contrefactuel estimé, sans réévaluer f</div>
+    <div class="eq">û<sub>i</sub><sup>t</sup>(a) = u<sub>i</sub><sup>t</sup>(a<sub>i</sub><sup>t</sup>) si a = a<sub>i</sub><sup>t</sup> ; ū<sup>t</sup>(a) sinon<small>(4)</small></div>
+    <p>ū<sup>t</sup>(a) est la <b>moyenne glissante</b> des gains obtenus par toutes les particules ayant joué a : une seule évaluation de f par particule et par tour.</p>
+  </div>
+</section>
+
+<!-- B3 -->
+<section class="slide" data-k="Partie B · Modélisation" data-g="B.">
+  <h2>Règle de décision<br>&amp; mise à jour.</h2>
+  <div class="cols c2" style="grid-template-columns:1.25fr .75fr;gap:30px;margin-top:10px;max-width:1030px">
+    <div>
+      <div class="lab">Regret Matching⁺</div>
+      <div class="eq">R<sub>i</sub><sup>t</sup>(a) = max(0, R<sub>i</sub><sup>t−1</sup>(a) + û<sub>i</sub><sup>t</sup>(a) − u<sub>i</sub><sup>t</sup>(a<sub>i</sub><sup>t</sup>))<small>(5)</small></div>
+      <div class="eq">p<sup>t+1</sup>(a) = R(a) / Σ<sub>b</sub> R(b) <small>(6)</small></div>
+      <div class="eq">p̂(a) = (1 − p<sub>min</sub>)·p(a) + p<sub>min</sub>/|A|<small>(7)</small></div>
+    </div>
+    <div>
+      <div class="card"><div class="lab">Plancher d’exploration</div><div class="big">1,25%</div><p style="margin-top:10px">p<sub>min</sub> = 0,05 et |A| = 4 : aucun mode n’est définitivement abandonné. Si ΣR ≤ 10⁻¹², tirage uniforme.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- B4 -->
+<section class="slide" data-k="Partie B · Modélisation" data-g="B.">
+  <h2>Ce que le jeu<br>modifie.</h2>
+  <div class="cols c2" style="grid-template-columns:1.1fr .9fr;gap:28px;margin-top:6px;max-width:1030px">
+    <div class="card"><div class="lab">Une itération de RM-PSO</div>
+      <ol style="color:#8d8d8d;font-size:14px;line-height:1.7;margin-left:18px">
+        <li>Tirer a<sub>i</sub><sup>t</sup> ∼ p̂<sub>i</sub><sup>t</sup> pour chaque particule</li>
+        <li>Calculer x<sup>t+1</sup> selon le mode et évaluer f</li>
+        <li>Calculer les gains réels normalisés</li>
+        <li>Mettre à jour les moyennes glissantes ū(a)</li>
+        <li>Construire û, mettre à jour R puis p̂</li>
+        <li>Mettre à jour p<sub>i</sub> et g</li>
+      </ol></div>
+    <div>
+      <div class="lab">Inchangé</div><p>Initialisation, mise à jour de p<sub>i</sub> et de g.</p>
+      <div class="lab" style="margin-top:14px">Remplacé</div><p>Les paramètres fixes (w, c₁, c₂) par un <b>mode propre à chaque particule et à chaque itération</b>.</p>
+      <div class="lab" style="margin-top:14px">Justification &amp; limite</div><p>Décision répétée sous gains incertains, non stationnaire, surcoût O(|A|). Mais les particules sont <b>coopératives</b> : c’est plus une décision individuelle répétée, couplée par g et ū, qu’un jeu à intérêts opposés.</p>
+    </div>
+  </div>
+</section>
+
+<!-- C1 -->
+<section class="slide" data-k="Partie C · Implémentation" data-g="C.">
+  <h2>Architecture<br>modulaire.</h2>
+  <p class="sub">Python 3 + NumPy. Matplotlib (figures), SciPy (Wilcoxon, repli NumPy), Pygame (visualisation 2D optionnelle).</p>
+  <table style="max-width:980px">
+    <tr><th>Module</th><th>Rôle</th></tr>
+    <tr><td>benchmarks.py</td><td>Rastrigin, Rosenbrock, sac à dos 0/1</td></tr>
+    <tr><td>pso.py</td><td>BasePSO : PSO de référence</td></tr>
+    <tr><td>regret_calcul.py</td><td>RegretMatchingController : gains, regrets, probabilités</td></tr>
+    <tr><td>pso_regret.py</td><td>RegretMatchingPSO (hérite de BasePSO)</td></tr>
+    <tr><td>runner.py</td><td>Campagnes de 30 essais, statistiques, Wilcoxon</td></tr>
+    <tr><td>plots.py</td><td>courbes_convergence.png, evolution_modes.png</td></tr>
+    <tr><td>visualisation_2d.py</td><td>Studio Pygame : projection 2D, filtres de modes</td></tr>
+  </table>
+</section>
+
+<!-- C2 -->
+<section class="slide" data-k="Partie C · Implémentation" data-g="C.">
+  <h2>Instance sac à dos<br>&amp; visualisation.</h2>
+  <div class="cols c2" style="gap:36px;margin-top:10px;max-width:1030px">
+    <div>
+      <ul><li><b>20 objets</b> reproductibles (seed = 123)</li>
+      <li>Poids entiers dans [5, 29], valeurs dans [10, 99]</li>
+      <li>Capacité = 50 % du poids total</li>
+      <li>Coordonnées continues dans [0, 1]²⁰ binarisées au seuil 0,5</li>
+      <li>Dépassement ΔW &gt; 0 : pénalité linéaire <b>1000 × ΔW</b> ajoutée à −valeur totale</li></ul>
+      <p style="margin-top:14px">Le studio <b>visualisation_2d.py</b> évalue les quatre modes candidats pour illustrer les regrets exacts ; les expériences utilisent l’estimateur à une seule évaluation.</p>
+    </div>
+    <div class="card"><div class="lab">Solution binarisée (exemple animé)</div><div class="bits" id="bits"></div><p style="margin-top:14px;font-size:12px">Un petit déplacement continu ne bascule souvent aucun bit : gain nul.</p></div>
+  </div>
+</section>
+
+<!-- E1 -->
+<section class="slide" data-k="Partie E · Expérimentation" data-g="E.">
+  <h2>Protocole.</h2>
+  <div class="cols c3" style="margin:12px 0 22px;max-width:1030px">
+    <div class="card"><h3>Rastrigin</h3><p>dimension 10<br>domaine [−5,12 ; 5,12]</p></div>
+    <div class="card"><h3>Rosenbrock</h3><p>dimension 10<br>domaine [−5 ; 10]</p></div>
+    <div class="card"><h3>Sac à dos 0/1</h3><p>20 objets<br>domaine [0 ; 1]²⁰</p></div>
+  </div>
+  <div class="cols" style="grid-template-columns:.8fr 1.2fr;gap:30px;max-width:1030px">
+    <div><div class="big">3 630</div><p style="margin-top:6px">évaluations par essai : 30 × (1 + 120), identiques pour les deux algorithmes</p></div>
+    <ul>
+      <li><b>30 exécutions</b> indépendantes par problème, graines 1…30 communes</li>
+      <li>N = 30 particules, 120 itérations</li>
+      <li>BasePSO : w = 0,7 ; c₁ = c₂ = 1,5 · RM-PSO : p<sub>min</sub> = 0,05</li>
+      <li>Mesures : meilleur score, moyenne ± écart-type, tour de convergence, temps</li>
+      <li>Test de <b>Wilcoxon apparié</b>, α = 0,05</li>
+    </ul>
+  </div>
+</section>
+
+<!-- E2 -->
+<section class="slide" data-k="Partie E · Expérimentation" data-g="E.">
+  <h2>Résultats.</h2>
+  <p class="sub">Écart RM-PSO − BasePSO (valeurs négatives = RM-PSO meilleur en minimisation).</p>
+  <div class="cols c2" style="gap:36px;max-width:1040px">
+    <table>
+      <tr><th>Problème</th><th>Δ moyenne</th><th>Cohen d</th><th>Temps</th></tr>
+      <tr><td>Rastrigin</td><td>+4,41</td><td>0,55</td><td>×2,1</td></tr>
+      <tr><td>Rosenbrock</td><td>−130,7</td><td>0,24</td><td>×2,3</td></tr>
+      <tr><td>Sac à dos</td><td>−10,17</td><td>0,47</td><td>×3,2</td></tr>
+    </table>
+    <div>
+      <div class="lab">Variation relative de la moyenne</div>
+      <div class="row"><span>Rastrigin</span><b>+29 %</b></div><div class="bar"><i style="--w:29%;background:#666"></i></div>
+      <div class="row"><span>Rosenbrock</span><b>−56 %</b></div><div class="bar"><i style="--w:56%"></i></div>
+      <div class="row"><span>Sac à dos</span><b>−1,5 %</b></div><div class="bar"><i style="--w:1.5%"></i></div>
+      <p style="font-size:12px">Blanc : RM-PSO meilleur · Gris : BasePSO meilleur</p>
+    </div>
+  </div>
+</section>
+
+<!-- E3 -->
+<section class="slide" data-k="Partie E · Expérimentation" data-g="E.">
+  <h2>Sensibilité &amp;<br>ablation.</h2>
+  <p class="sub"><span class="tag w">À compléter</span> Cette campagne n’est pas encore exécutée dans le rapport.</p>
+  <div class="cols c3" style="max-width:1030px">
+    <div class="card"><div class="n">p</div><h3>Plancher p<sub>min</sub></h3><p>{ 0 ; 0,05 ; 0,15 }</p></div>
+    <div class="card"><div class="n">N</div><h3>Taille d’essaim</h3><p>{ 15 ; 30 ; 60 }</p></div>
+    <div class="card"><div class="n">∅</div><h3>Ablation</h3><p>Variante à tirage uniforme des modes, sans regrets, pour isoler l’apport propre du Regret Matching.</p></div>
+  </div>
+  <p style="margin-top:22px">À ajouter dans runner.py : médiane, quartiles et taux de succès (seuil à définir par problème).</p>
+</section>
+
+<!-- F1 -->
+<section class="slide" data-k="Partie F · Analyse" data-g="F.">
+  <h2>Courbes de convergence.</h2>
+  <p class="sub" style="margin-bottom:14px">Moyenne sur 30 essais, échelle log pour Rastrigin et Rosenbrock.</p>
+  <div class="figwrap"><img src="courbes_convergence.png" alt="" onerror="this.parentNode.innerHTML='<div class=ph>Place <b>&nbsp;courbes_convergence.png&nbsp;</b> (générée par plots.py) dans le même dossier que ce fichier pour afficher la figure.</div>'"></div>
+</section>
+
+<!-- F2 -->
+<section class="slide" data-k="Partie F · Analyse" data-g="F.">
+  <h2>Quatre constats.</h2>
+  <div class="cols c3" style="margin-top:16px;max-width:1040px">
+    <div class="card"><span class="tag w">p = 0,028</span><h3 style="margin-top:14px">Sac à dos</h3>
+      <p>Moyenne <b>−708,3</b> vs −698,1. Variance réduite (20,1 vs 22,9). BasePSO plafonne au tour 16,7, RM-PSO progresse jusqu’au tour 38,4.</p></div>
+    <div class="card"><span class="tag">p = 0,15</span><h3 style="margin-top:14px">Rosenbrock</h3>
+      <p>Moyenne 104,6 vs 235,3, mais écarts-types énormes (636,0 / 447,6) : quelques essais aberrants dominent. Tendance à confirmer.</p></div>
+    <div class="card"><span class="tag">p = 0,084</span><h3 style="margin-top:14px">Rastrigin</h3>
+      <p>BasePSO meilleur en moyenne (15,21 vs 19,62), non significatif. Convergence à 113,5 / 112,3 sur 120 : aucun plateau atteint.</p></div>
+  </div>
+  <div class="pscale" style="max-width:1000px">
+    <div class="th" style="left:25%"></div><div class="tl" style="left:25%">α = 0,05</div>
+    <div class="mk" style="left:14%"></div><div class="lb" style="left:14%">Sac à dos 0,028</div>
+    <div class="mk" style="left:42%"></div><div class="lb" style="left:42%">Rastrigin 0,084</div>
+    <div class="mk" style="left:75%"></div><div class="lb" style="left:75%">Rosenbrock 0,15</div>
+  </div>
+  <p style="font-size:12px">Échelle des p-values de 0 à 0,20.</p>
+</section>
+
+<!-- F3 -->
+<section class="slide" data-k="Partie F · Analyse" data-g="F.">
+  <h2>Évolution des<br>modes.</h2>
+  <p class="sub" style="margin-bottom:14px">Proportions moyennes au tour 120 (départ : 25 % par mode). Le Regret Matching adapte la répartition à la géométrie du problème.</p>
+  <div style="max-width:1000px">
+    <div class="row"><span>Rosenbrock</span><span>Exploitation rapide : Closer + Follower ≈ 95 %</span></div>
+    <div class="stack"><span class="s0" style="--w:3%"></span><span class="s1" style="--w:51%">51</span><span class="s2" style="--w:44%">44</span><span class="s3" style="--w:2%"></span></div>
+    <div class="row" style="margin-top:14px"><span>Rastrigin</span><span>Follower monte sans se stabiliser (≈ 48 %)</span></div>
+    <div class="stack"><span class="s0" style="--w:14%">14</span><span class="s1" style="--w:34%">34</span><span class="s2" style="--w:48%">48</span><span class="s3" style="--w:4%"></span></div>
+    <div class="row" style="margin-top:14px"><span>Sac à dos 0/1</span><span>Diversité maintenue : ≈ 30 % d’exploration</span></div>
+    <div class="stack"><span class="s0" style="--w:18%">18</span><span class="s1" style="--w:40%">40</span><span class="s2" style="--w:31%">31</span><span class="s3" style="--w:11%">11</span></div>
+    <div class="leg"><span><i class="s0"></i>Scout</span><span><i class="s1"></i>Closer</span><span><i class="s2"></i>Follower</span><span><i class="s3" style="border:1px solid #555"></i>Diverger</span></div>
+    <p style="margin-top:16px;font-size:13px">Sur Rosenbrock, sauts et forte inertie font sortir les particules de la vallée (gains négatifs) : les regrets favorisent l’affinage local. Sur le sac à dos, les mouvements amples et les sauts basculent des bits et évitent la stagnation.</p>
+  </div>
+</section>
+
+<!-- F4 -->
+<section class="slide" data-k="Partie F · Analyse" data-g="F.">
+  <h2>Origine du<br>surcoût.</h2>
+  <div class="cols c2" style="gap:40px;margin-top:10px;max-width:1030px">
+    <div>
+      <div class="lab">Rapport de temps RM-PSO / BasePSO</div>
+      <div class="row"><span>Rastrigin · 5,75 s vs 2,79 s</span><b>×2,06</b></div><div class="bar"><i style="--w:65%"></i></div>
+      <div class="row"><span>Rosenbrock</span><b>×2,3</b></div><div class="bar"><i style="--w:73%"></i></div>
+      <div class="row"><span>Sac à dos · 6,11 s vs 1,94 s</span><b>×3,15</b></div><div class="bar"><i style="--w:100%"></i></div>
+    </div>
+    <div>
+      <p style="margin-bottom:12px">Le budget d’évaluations est <b>strictement identique</b> : le surcoût vient de la surcharge Python / NumPy à chaque tour.</p>
+      <ul><li>Boucle explicite sur les 30 particules dans <b>select_strategies()</b>, appels répétés à rng.choice</li>
+      <li>Masques booléens par mode</li>
+      <li>Moyennes glissantes et calcul des regrets</li></ul>
+      <p style="margin-top:10px">Plus visible quand f est très rapide à évaluer.</p>
+    </div>
+  </div>
+</section>
+
+<!-- F5 -->
+<section class="slide" data-k="Partie F · Analyse" data-g="F.">
+  <h2>Discussion<br>honnête.</h2>
+  <div class="cols c3" style="margin-top:8px;max-width:1040px">
+    <div class="card"><div class="lab">Elle aide</div><p>Sac à dos 0/1 : l’espace binaire pénalisé piège BasePSO tôt. Scout et Diverger échappent aux optima locaux, gain significatif (p = 0,028).</p></div>
+    <div class="card"><div class="lab">Elle n’aide pas</div><p>Fonctions continues à 120 itérations : aucune différence significative. Sur Rastrigin, le bruit des gains et les sauts de Diverger ralentissent l’affinage.</p></div>
+    <div class="card"><div class="lab">Elle coûte cher</div><p>CPU × 2 à 3 si f est peu coûteuse (vectorisable). Négligeable sur un problème industriel où chaque évaluation est chère.</p></div>
+  </div>
+  <div class="lab" style="margin-top:24px">Limites de l’étude</div>
+  <p style="max-width:960px">Dimension fixée à 10 · un seul sac à dos · 120 itérations insuffisantes pour converger sur Rastrigin et Rosenbrock · hyperparamètres des 4 modes non optimisés.</p>
+</section>
+
+<!-- CONCLUSION -->
+<section class="slide" data-k="Conclusion" data-g="?">
+  <h2>Conclusion &amp;<br>perspectives.</h2>
+  <div class="cols c2" style="gap:36px;margin-top:10px;max-width:1030px">
+    <div><div class="lab">Bilan</div>
+      <p>Le Regret Matching s’intègre au cœur du PSO <b>sans évaluation supplémentaire de f</b>, grâce à l’estimation contrefactuelle par moyenne glissante.</p>
+      <p style="margin-top:10px">Gain significatif sur le sac à dos 0/1 en évitant la convergence prématurée ; pas de domination sur Rastrigin et Rosenbrock à court horizon, surcoût CPU ×2 à ×3. Cohérent avec le théorème <b>No Free Lunch</b>.</p></div>
+    <div><div class="lab">Perspectives</div>
+      <ul><li>Vectoriser le tirage des stratégies</li>
+      <li>Budget de 300 à 500 itérations sur les fonctions continues</li>
+      <li>Ablation (tirage uniforme) et sensibilité à p<sub>min</sub></li>
+      <li>Autres problèmes combinatoires : TSP</li></ul></div>
+  </div>
+</section>
+
+<!-- MERCI -->
+<section class="slide" data-k="" data-g="?">
+  <div class="hero"><h1 style="font-size:110px">Merci.</h1><div class="t">Questions&nbsp;?</div>
+  <div class="m2">RM-PSO · Projet encadré par Dr Djamila Dahmani</div></div>
+</section>
+
+<div id="hud"><i></i></div><div id="ctr"></div>
+</div>
+
+<script>
+(function(){
+  var stage=document.getElementById('stage');
+  var slides=[].slice.call(document.querySelectorAll('.slide'));
+  var cur=0;
+  var parts=['A','B','C','E','F'];
+  // kicker + ghost
+  slides.forEach(function(s,i){
+    var k=s.getAttribute('data-k'),g=s.getAttribute('data-g');
+    if(k){var d=document.createElement('div');d.className='kicker';d.textContent='RM-PSO  ·  '+k;s.appendChild(d);}
+    if(g&&g!=='?'){var e=document.createElement('div');e.className='ghost';e.textContent=g==='5'?'Plan.':g;s.appendChild(e);}
+    if(g==='?'){var e2=document.createElement('div');e2.className='ghost';e2.textContent=i===slides.length-1?'Fin.':(k==='Conclusion'?'RM.':'Intro.');s.appendChild(e2);}
+    if(i>0){var q=document.createElement('div');q.className='sq';s.appendChild(q);}
+  });
+  function fit(){
+    var sc=Math.min(innerWidth/1280,innerHeight/720);
+    stage.style.transform='scale('+sc+')';
+    stage.style.marginLeft=(-1280*sc/2)+'px';stage.style.marginTop=(-720*sc/2)+'px';
+    stage.style.left='50%';stage.style.top='50%';
+  }
+  addEventListener('resize',fit);fit();
+  function go(n){
+    n=Math.max(0,Math.min(slides.length-1,n));cur=n;
+    slides.forEach(function(s,i){
+      s.classList.toggle('active',i===n);
+      s.classList.toggle('past',i<n);
+    });
+    document.querySelector('#hud i').style.width=((n+1)/slides.length*100)+'%';
+    document.getElementById('ctr').textContent=(n+1<10?'0':'')+(n+1)+' / '+slides.length;
+    try{history.replaceState(null,'','#'+(n+1));}catch(e){}
+  }
+  addEventListener('keydown',function(e){
+    if(['ArrowRight','PageDown',' ','Enter'].indexOf(e.key)>-1){e.preventDefault();go(cur+1);}
+    else if(['ArrowLeft','PageUp','Backspace'].indexOf(e.key)>-1){e.preventDefault();go(cur-1);}
+    else if(e.key==='Home')go(0);else if(e.key==='End')go(slides.length-1);
+    else if(e.key==='f'||e.key==='F'){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();}
+  });
+  addEventListener('click',function(e){go(e.clientX<innerWidth*0.3?cur-1:cur+1);});
+  var tx=null;
+  addEventListener('touchstart',function(e){tx=e.touches[0].clientX;});
+  addEventListener('touchend',function(e){if(tx===null)return;var d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>40){e.preventDefault();go(cur+(d<0?1:-1));}tx=null;});
+  // knapsack bits
+  var bits=document.getElementById('bits'),bs=[];
+  for(var i=0;i<20;i++){var b=document.createElement('b');bits.appendChild(b);bs.push(b);}
+  setInterval(function(){bs.forEach(function(b){if(Math.random()<.18)b.classList.toggle('on');});},700);
+  bs.forEach(function(b,i){if(i%3!==1)b.classList.add('on');});
+  // swarm background
+  var cv=document.getElementById('swarm'),cx=cv.getContext('2d'),P=[];
+  for(var j=0;j<70;j++)P.push({x:Math.random()*1280,y:Math.random()*720,vx:(Math.random()-.5)*.6,vy:(Math.random()-.5)*.6});
+  var g={x:960,y:360};
+  function tick(){
+    cx.clearRect(0,0,1280,720);
+    g.x=960+Math.sin(Date.now()/2200)*120;g.y=360+Math.cos(Date.now()/2700)*140;
+    P.forEach(function(p){
+      p.vx=p.vx*.985+(g.x-p.x)*.00012+(Math.random()-.5)*.05;
+      p.vy=p.vy*.985+(g.y-p.y)*.00012+(Math.random()-.5)*.05;
+      p.x+=p.vx;p.y+=p.vy;
+      if(p.x<0||p.x>1280)p.vx*=-1;if(p.y<0||p.y>720)p.vy*=-1;
+    });
+    for(var a=0;a<P.length;a++)for(var c=a+1;c<P.length;c++){
+      var dx=P[a].x-P[c].x,dy=P[a].y-P[c].y,d=dx*dx+dy*dy;
+      if(d<9000){cx.strokeStyle='rgba(255,255,255,'+(0.12*(1-d/9000))+')';cx.beginPath();cx.moveTo(P[a].x,P[a].y);cx.lineTo(P[c].x,P[c].y);cx.stroke();}
+    }
+    cx.fillStyle='rgba(255,255,255,.55)';
+    P.forEach(function(p){cx.fillRect(p.x-1.5,p.y-1.5,3,3);});
+    cx.strokeStyle='#fff';cx.strokeRect(g.x-9,g.y-9,18,18);
+    requestAnimationFrame(tick);
+  }
+  tick();
+  var h=parseInt(location.hash.slice(1),10);
+  go(isNaN(h)?0:h-1);
+})();
+</script>
+</body>
+</html>
